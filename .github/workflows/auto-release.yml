@@ -1,0 +1,72 @@
+name: Auto Publish GitHub Release
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'releases/*.apk'
+      - '.github/workflows/auto-release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Publish Release from releases/ APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          APK_PATH=$(ls -1 releases/VortexCleaner-v*.apk 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -z "$APK_PATH" ]; then
+            echo "Tidak ada file APK di folder releases/."
+            exit 0
+          fi
+
+          APK_NAME=$(basename "$APK_PATH")
+          # Contoh: VortexCleaner-v2.4.0-STABLE.apk -> FULL_VER=v2.4.0-STABLE, TAG=v2.4.0
+          FULL_VER="${APK_NAME#VortexCleaner-}"
+          FULL_VER="${FULL_VER%.apk}"
+          TAG="${FULL_VER%%-*}"
+          TITLE="VortexCleaner ${FULL_VER}"
+
+          NOTES=$(cat <<EOF
+          ## Pembaruan Resmi VortexCleaner ${FULL_VER}
+
+          Unduh file **${APK_NAME}** pada bagian **Assets** di bawah ini atau langsung melalui tombol **Unduh Update Wajib** di aplikasi.
+
+          ### Yang Baru di ${FULL_VER}:
+          - **Whitelist Berkategori** (Folder & File per kategori) dengan tampilan default tertutup agar lebih rapi.
+          - **Riwayat Pemindaian** menampilkan 1 pemindaian terbaru & arsip lipat hingga maksimal 20 riwayat tersimpan.
+          - **Perkenalan Developer (DvnPpy)** di menu Pengaturan tepat di atas fitur Update Aplikasi.
+          - **Distribusi Kategori Beranda** otomatis mengikuti scope Pindai Terakhir dengan opsi Campuran, Internal, dan SD Card.
+          - **Filter Ukuran Jelajah** lengkap: \`>10 MB\`, \`>50 MB\`, \`>100 MB\`, dan \`>1 GB\`.
+          - **Audit & Perbaikan Stabilitas** menyeluruh (SQLite prefix exact match, anti symlink-loop, FK guard, elevated rmdir, & Service Android 12+).
+
+          ---
+          Copyright © 2026 **DvnPpy**. Hak Cipta Dilindungi.
+          EOF
+          )
+
+          echo "Detected APK: $APK_PATH (Tag: $TAG, Title: $TITLE)"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG sudah ada, memperbarui asset APK..."
+            gh release upload "$TAG" "$APK_PATH" --clobber
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" --latest
+          else
+            echo "Membuat Release baru $TAG..."
+            gh release create "$TAG" "$APK_PATH" \
+              --target main \
+              --title "$TITLE" \
+              --notes "$NOTES" \
+              --latest
+          fi
