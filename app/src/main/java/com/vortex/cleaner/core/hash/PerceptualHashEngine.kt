@@ -92,35 +92,38 @@ class PerceptualHashEngine @Inject constructor(
         val lastEmitMs = AtomicLong(0L)
         val semaphore = Semaphore(PHASH_CONCURRENCY)
 
-        imagePaths.map { path ->
-            async(ioDispatcher) {
-                semaphore.withPermit {
-                    ensureActive()
-                    val pHash = computeDctPHash64(path)
-                    if (pHash != null) {
-                        fileDao.updatePHash(path, pHash)
-                    }
-                    val done = processed.incrementAndGet()
-                    val now = System.currentTimeMillis()
-                    val prev = lastEmitMs.get()
-                    if (done == total || (now - prev >= PROGRESS_EMIT_INTERVAL_MS && lastEmitMs.compareAndSet(prev, now))) {
-                        onProgress(
-                            ScanProgress(
-                                phase = ScanPhase.COMPUTING_PHASH,
-                                message = "Menghitung pHash foto ($done/$total)",
-                                processedFiles = done,
-                                totalFiles = total,
-                                scannedBytes = totalScannedBytes,
-                                currentPath = path,
-                                progressFraction = done.toFloat() / total.coerceAtLeast(1),
-                                isRunning = true,
-                                isIndeterminate = false
+        imagePaths.chunked(128).forEach { chunk ->
+            ensureActive()
+            chunk.map { path ->
+                async(ioDispatcher) {
+                    semaphore.withPermit {
+                        ensureActive()
+                        val pHash = computeDctPHash64(path)
+                        if (pHash != null) {
+                            fileDao.updatePHash(path, pHash)
+                        }
+                        val done = processed.incrementAndGet()
+                        val now = System.currentTimeMillis()
+                        val prev = lastEmitMs.get()
+                        if (done == total || (now - prev >= PROGRESS_EMIT_INTERVAL_MS && lastEmitMs.compareAndSet(prev, now))) {
+                            onProgress(
+                                ScanProgress(
+                                    phase = ScanPhase.COMPUTING_PHASH,
+                                    message = "Menghitung pHash foto ($done/$total)",
+                                    processedFiles = done,
+                                    totalFiles = total,
+                                    scannedBytes = totalScannedBytes,
+                                    currentPath = path,
+                                    progressFraction = done.toFloat() / total.coerceAtLeast(1),
+                                    isRunning = true,
+                                    isIndeterminate = false
+                                )
                             )
-                        )
+                        }
                     }
                 }
-            }
-        }.awaitAll()
+            }.awaitAll()
+        }
     }
 
     /**
@@ -258,17 +261,22 @@ class PerceptualHashEngine @Inject constructor(
         var groupIndex = 1
         var totalSimilarFiles = 0
         var reclaimableBytes = 0L
+        val pendingUpdates = ArrayList<Pair<String, String?>>()
 
         for (memberIndices in multiClusters) {
             ensureActive()
             val groupId = String.format(Locale.ROOT, "SIM_%04d", groupIndex++)
             val groupFiles = memberIndices.map { images[it] }
             groupFiles.forEach { entity ->
-                fileDao.updateSimilarGroupId(entity.path, groupId)
+                pendingUpdates.add(entity.path to groupId)
             }
             totalSimilarFiles += groupFiles.size
             val largestSize = groupFiles.maxOfOrNull { it.fileSize } ?: 0L
             reclaimableBytes += (groupFiles.sumOf { it.fileSize } - largestSize).coerceAtLeast(0L)
+        }
+
+        if (pendingUpdates.isNotEmpty()) {
+            fileDao.bulkUpdateSimilarGroupIds(pendingUpdates)
         }
 
         SimilarMediaResult(

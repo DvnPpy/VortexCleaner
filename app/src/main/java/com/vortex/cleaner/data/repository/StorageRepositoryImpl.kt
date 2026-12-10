@@ -1,5 +1,6 @@
 package com.vortex.cleaner.data.repository
 
+import android.content.Context
 import android.os.Environment
 import android.os.StatFs
 import com.vortex.cleaner.core.di.IoDispatcher
@@ -11,6 +12,7 @@ import com.vortex.cleaner.core.scanner.DeepScanConfig
 import com.vortex.cleaner.core.scanner.FileScannerEngine
 import com.vortex.cleaner.core.scanner.ScanPhase
 import com.vortex.cleaner.core.scanner.ScanProgress
+import com.vortex.cleaner.core.scanner.StorageScanScope
 import com.vortex.cleaner.core.selection.AutoSelectScope
 import com.vortex.cleaner.core.selection.DuplicateSelectionStrategy
 import com.vortex.cleaner.core.selection.SmartAutoSelectEngine
@@ -43,10 +45,13 @@ import com.vortex.cleaner.domain.model.DeleteResult
 import com.vortex.cleaner.domain.model.DeviceStorageInfo
 import com.vortex.cleaner.domain.model.ExplorerFilter
 import com.vortex.cleaner.domain.repository.StorageRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
@@ -54,6 +59,7 @@ import javax.inject.Singleton
 
 @Singleton
 class StorageRepositoryImpl @Inject constructor(
+    @ApplicationContext private val appContext: Context,
     private val fileDao: FileDao,
     private val appStorageDao: AppStorageDao,
     private val whitelistedFolderDao: WhitelistedFolderDao,
@@ -70,9 +76,33 @@ class StorageRepositoryImpl @Inject constructor(
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher
 ) : StorageRepository {
 
+    companion object {
+        private const val PREFS_NAME = "vortex_cleaner_prefs"
+        private const val KEY_LAST_SCAN_SCOPE = "last_scan_scope"
+        private const val MAX_SCAN_HISTORY_ITEMS = 20
+    }
+
+    private val prefs by lazy {
+        appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    }
+
+    private val _lastScanScope = MutableStateFlow(loadSavedLastScanScope())
+    override val lastScanScope: StateFlow<StorageScanScope> = _lastScanScope.asStateFlow()
+
     override val privilegeMode: StateFlow<PrivilegeMode> = elevatedShellExecutor.privilegeMode
     override val shizukuBinderReady: StateFlow<Boolean> = elevatedShellExecutor.shizukuBinderReady
     override val shizukuPermissionGranted: StateFlow<Boolean> = elevatedShellExecutor.shizukuPermissionGranted
+
+    private fun loadSavedLastScanScope(): StorageScanScope {
+        val raw = runCatching { prefs.getString(KEY_LAST_SCAN_SCOPE, null) }.getOrNull()
+        return raw?.let { name -> runCatching { StorageScanScope.valueOf(name) }.getOrNull() }
+            ?: StorageScanScope.MIXED
+    }
+
+    private fun saveLastScanScope(scope: StorageScanScope) {
+        _lastScanScope.value = scope
+        runCatching { prefs.edit().putString(KEY_LAST_SCAN_SCOPE, scope.name).apply() }
+    }
 
     override fun getDeviceStorageInfo(): DeviceStorageInfo {
         return runCatching {
@@ -120,6 +150,7 @@ class StorageRepositoryImpl @Inject constructor(
     ): ScanSummary = withContext(ioDispatcher) {
         val totalStartMs = System.currentTimeMillis()
         val activeMode = elevatedShellExecutor.detectAndRefreshPrivilegeMode()
+        saveLastScanScope(config.storageScope)
 
         // Step 1: Index storage & (opsional) metadata media
         var totalFiles = 0
@@ -200,6 +231,7 @@ class StorageRepositoryImpl @Inject constructor(
         )
 
         val insertedId = fileDao.insertScanSummary(summary)
+        fileDao.pruneOldScanSummaries(MAX_SCAN_HISTORY_ITEMS)
         summary.copy(scanId = insertedId)
     }
 
@@ -398,6 +430,8 @@ class StorageRepositoryImpl @Inject constructor(
         val canWalkDirectly = rootDir.exists() && rootDir.isDirectory && runCatching { rootDir.listFiles() != null }.getOrDefault(false)
 
         if (canWalkDirectly) {
+            val visitedCanonical = HashSet<String>(32)
+            runCatching { rootDir.canonicalPath }.getOrNull()?.let { visitedCanonical.add(it) }
             val allDirsBottomUp = mutableListOf<File>()
             val stack = ArrayDeque<File>()
             stack.addLast(rootDir)
@@ -415,7 +449,10 @@ class StorageRepositoryImpl @Inject constructor(
                     val childPath = WhitelistPathMatcher.normalize(child.absolutePath)
                     if (child.isDirectory) {
                         if (!WhitelistPathMatcher.isPathProtectedByFolder(childPath, whitelistedFolders)) {
-                            stack.addLast(child)
+                            val canonical = runCatching { child.canonicalPath }.getOrNull()
+                            if (canonical == null || visitedCanonical.add(canonical)) {
+                                stack.addLast(child)
+                            }
                         }
                     } else if (child.isFile) {
                         if (childPath !in whitelistedFiles &&
@@ -685,6 +722,11 @@ class StorageRepositoryImpl @Inject constructor(
 
     override fun observeCategorySummaries(): Flow<List<CategorySummaryProjection>> =
         fileDao.observeCategorySummaries()
+
+    override fun observeCategorySummariesByStorage(
+        storageLocation: StorageLocation?
+    ): Flow<List<CategorySummaryProjection>> =
+        fileDao.observeCategorySummariesByStorage(storageLocation)
 
     override fun observeYearMonthSummaries(
         category: FileCategory?,

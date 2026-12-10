@@ -80,6 +80,7 @@ class GitHubUpdateChecker @Inject constructor(
         try {
             val connection = (URL(RELEASES_API_URL).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
+                instanceFollowRedirects = true
                 connectTimeout = 10_000
                 readTimeout = 10_000
                 setRequestProperty("Accept", "application/vnd.github+json")

@@ -510,6 +510,18 @@ class ElevatedShellExecutor @Inject constructor(
     }
 
     /**
+     * Mengecek keberadaan direktori terproteksi melalui Shizuku/Root (`test -d`).
+     */
+    suspend fun directoryExistsElevated(dirPath: String): Boolean = withContext(ioDispatcher) {
+        val activeMode = detectAndRefreshPrivilegeMode()
+        if (activeMode == PrivilegeMode.STANDARD) return@withContext false
+
+        val escaped = escapeShellArg(dirPath)
+        val result = executeShellCommand("test -d $escaped && echo OK", activeMode)
+        result.stdout.any { it.trim() == "OK" }
+    }
+
+    /**
      * Membaca ukuran asli (byte) dari file terproteksi melalui `stat` di Shizuku/Root.
      */
     suspend fun getFileSizeElevated(filePath: String): Long? = withContext(ioDispatcher) {
@@ -619,6 +631,9 @@ class ElevatedShellExecutor @Inject constructor(
             val process = createShizukuProcess(arrayOf("sh", "-c", command))
                 ?: throw IllegalStateException("Unable to invoke Shizuku.newProcess")
 
+            // Tutup stdin segera agar perintah shell tidak pernah menggantung menunggu input
+            runCatching { process.outputStream.close() }
+
             val stdoutLines = mutableListOf<String>()
             val stderrLines = mutableListOf<String>()
 
@@ -666,6 +681,8 @@ class ElevatedShellExecutor @Inject constructor(
             val process = ProcessBuilder("sh", "-c", command)
                 .redirectErrorStream(false)
                 .start()
+
+            runCatching { process.outputStream.close() }
 
             val stderrLines = mutableListOf<String>()
             val stderrThread = Thread {

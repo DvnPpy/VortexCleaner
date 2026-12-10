@@ -28,6 +28,9 @@ interface FileDao {
     suspend fun insertMediaMetadataList(metadataList: List<MediaMetadata>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSingleMediaMetadata(metadata: MediaMetadata)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertScanSummary(summary: ScanSummary): Long
 
     @Transaction
@@ -48,6 +51,17 @@ interface FileDao {
         ORDER BY total_bytes DESC
     """)
     fun observeCategorySummaries(): Flow<List<CategorySummaryProjection>>
+
+    @Query("""
+        SELECT category, COUNT(path) AS file_count, COALESCE(SUM(file_size), 0) AS total_bytes
+        FROM indexed_files
+        WHERE (:storageLocation IS NULL OR storage_location = :storageLocation)
+        GROUP BY category
+        ORDER BY total_bytes DESC
+    """)
+    fun observeCategorySummariesByStorage(
+        storageLocation: com.vortex.cleaner.data.local.entity.StorageLocation? = null
+    ): Flow<List<CategorySummaryProjection>>
 
     @Query("""
         SELECT category, COUNT(path) AS file_count, COALESCE(SUM(file_size), 0) AS total_bytes
@@ -238,6 +252,13 @@ interface FileDao {
     @Query("UPDATE indexed_files SET similar_group_id = :groupId WHERE path = :path")
     suspend fun updateSimilarGroupId(path: String, groupId: String?)
 
+    @Transaction
+    suspend fun bulkUpdateSimilarGroupIds(updates: List<Pair<String, String?>>) {
+        for ((path, groupId) in updates) {
+            updateSimilarGroupId(path, groupId)
+        }
+    }
+
     @Query("UPDATE indexed_files SET is_marked_for_deletion = :marked WHERE path = :path AND is_whitelisted = 0")
     suspend fun updateDeletionMark(path: String, marked: Boolean)
 
@@ -346,11 +367,11 @@ interface FileDao {
         UPDATE indexed_files
         SET is_whitelisted = :whitelisted,
             is_marked_for_deletion = CASE WHEN :whitelisted = 1 THEN 0 ELSE is_marked_for_deletion END
-        WHERE path LIKE :folderPrefix || '%'
+        WHERE substr(path, 1, length(:folderPrefix)) = :folderPrefix
     """)
     suspend fun updateWhitelistByFolderPrefix(folderPrefix: String, whitelisted: Boolean)
 
-    @Query("DELETE FROM indexed_files WHERE path LIKE :folderPrefix || '%'")
+    @Query("DELETE FROM indexed_files WHERE substr(path, 1, length(:folderPrefix)) = :folderPrefix")
     suspend fun deleteFilesByFolderPrefix(folderPrefix: String)
 
     @Query("DELETE FROM indexed_files WHERE storage_location = :location")
@@ -373,6 +394,16 @@ interface FileDao {
 
     @Query("SELECT * FROM scan_summaries ORDER BY scan_timestamp DESC LIMIT 20")
     fun observeScanHistory(): Flow<List<ScanSummary>>
+
+    @Query("""
+        DELETE FROM scan_summaries
+        WHERE scan_id NOT IN (
+            SELECT scan_id FROM scan_summaries
+            ORDER BY scan_timestamp DESC
+            LIMIT :maxKeep
+        )
+    """)
+    suspend fun pruneOldScanSummaries(maxKeep: Int = 20)
 
     @Query("""
         UPDATE scan_summaries

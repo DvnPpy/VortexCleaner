@@ -27,11 +27,14 @@ import com.vortex.cleaner.domain.model.ExplorerFilter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
+import com.vortex.cleaner.core.scanner.StorageScanScope
+
 interface StorageRepository {
 
     val privilegeMode: StateFlow<PrivilegeMode>
     val shizukuBinderReady: StateFlow<Boolean>
     val shizukuPermissionGranted: StateFlow<Boolean>
+    val lastScanScope: StateFlow<StorageScanScope>
 
     fun getDeviceStorageInfo(): DeviceStorageInfo
     fun getAllMountedVolumes(): List<StorageVolumeInfo>
@@ -102,6 +105,9 @@ interface StorageRepository {
     fun observeWhitelistedFolders(): Flow<List<WhitelistedFolderEntity>>
 
     fun observeCategorySummaries(): Flow<List<CategorySummaryProjection>>
+    fun observeCategorySummariesByStorage(
+        storageLocation: StorageLocation? = null
+    ): Flow<List<CategorySummaryProjection>>
     fun observeYearMonthSummaries(
         category: FileCategory?,
         storageLocation: StorageLocation? = null

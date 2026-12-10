@@ -56,6 +56,8 @@
 # --- VortexCleaner Models & Enum Preservation ---
 -keep class com.vortex.cleaner.domain.model.** { *; }
 -keep class com.vortex.cleaner.core.shell.** { *; }
+-keep class com.vortex.cleaner.core.scanner.** { *; }
+-keep class com.vortex.cleaner.core.update.** { *; }
 -keepclassmembers enum * {
     public static **[] values();
     public static ** valueOf(java.lang.String);

@@ -204,6 +204,9 @@ class AppScannerEngine @Inject constructor(
     private fun calculateDirectorySizeSafe(dir: File): Long {
         if (!dir.exists() || !dir.isDirectory || !dir.canRead()) return 0L
         var total = 0L
+        val visitedCanonicalDirs = HashSet<String>(32)
+        runCatching { dir.canonicalPath }.getOrNull()?.let { visitedCanonicalDirs.add(it) }
+
         val stack = ArrayDeque<File>()
         stack.addLast(dir)
         var visited = 0
@@ -213,7 +216,10 @@ class AppScannerEngine @Inject constructor(
             for (child in children) {
                 visited++
                 if (child.isDirectory) {
-                    stack.addLast(child)
+                    val canonical = runCatching { child.canonicalPath }.getOrNull()
+                    if (canonical == null || visitedCanonicalDirs.add(canonical)) {
+                        stack.addLast(child)
+                    }
                 } else {
                     total += runCatching { child.length() }.getOrDefault(0L)
                 }

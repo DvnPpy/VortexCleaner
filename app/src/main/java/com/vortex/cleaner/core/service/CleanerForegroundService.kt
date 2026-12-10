@@ -69,28 +69,28 @@ class CleanerForegroundService : Service() {
             val intent = Intent(context, CleanerForegroundService::class.java).apply {
                 action = ACTION_START_FULL_SCAN
             }
-            ContextCompat.startForegroundService(context, intent)
+            runCatching { ContextCompat.startForegroundService(context, intent) }
         }
 
         fun startAppScan(context: Context) {
             val intent = Intent(context, CleanerForegroundService::class.java).apply {
                 action = ACTION_START_APP_SCAN
             }
-            ContextCompat.startForegroundService(context, intent)
+            runCatching { ContextCompat.startForegroundService(context, intent) }
         }
 
         fun startCacheTrim(context: Context) {
             val intent = Intent(context, CleanerForegroundService::class.java).apply {
                 action = ACTION_START_CACHE_TRIM
             }
-            ContextCompat.startForegroundService(context, intent)
+            runCatching { ContextCompat.startForegroundService(context, intent) }
         }
 
         fun startBulkDelete(context: Context) {
             val intent = Intent(context, CleanerForegroundService::class.java).apply {
                 action = ACTION_START_BULK_DELETE
             }
-            ContextCompat.startForegroundService(context, intent)
+            runCatching { ContextCompat.startForegroundService(context, intent) }
         }
 
         fun startMoveFiles(context: Context, coordinator: CleanerTaskCoordinator, config: MoveFilesConfig) {
@@ -98,28 +98,28 @@ class CleanerForegroundService : Service() {
             val intent = Intent(context, CleanerForegroundService::class.java).apply {
                 action = ACTION_START_MOVE_FILES
             }
-            ContextCompat.startForegroundService(context, intent)
+            runCatching { ContextCompat.startForegroundService(context, intent) }
         }
 
         fun cancelActiveTask(context: Context) {
             val intent = Intent(context, CleanerForegroundService::class.java).apply {
                 action = ACTION_CANCEL
             }
-            context.startService(intent)
+            runCatching { context.startService(intent) }
         }
 
         fun cancelScanTask(context: Context) {
             val intent = Intent(context, CleanerForegroundService::class.java).apply {
                 action = ACTION_CANCEL_SCAN
             }
-            context.startService(intent)
+            runCatching { context.startService(intent) }
         }
 
         fun cancelFileOpTask(context: Context) {
             val intent = Intent(context, CleanerForegroundService::class.java).apply {
                 action = ACTION_CANCEL_FILE_OP
             }
-            context.startService(intent)
+            runCatching { context.startService(intent) }
         }
     }
 

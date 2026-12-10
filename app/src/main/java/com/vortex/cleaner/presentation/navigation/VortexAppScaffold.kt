@@ -42,12 +42,14 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.vortex.cleaner.core.scanner.StorageScanScope
 import com.vortex.cleaner.core.service.CleanerForegroundService
 import com.vortex.cleaner.core.service.CleanerTaskCoordinator
 import com.vortex.cleaner.core.service.CleanerTaskEvent
 import com.vortex.cleaner.core.update.GitHubUpdateChecker
 import com.vortex.cleaner.core.util.ByteFormatter
 import com.vortex.cleaner.core.util.DateFormatter
+import com.vortex.cleaner.domain.model.StorageScopeFilter
 import com.vortex.cleaner.presentation.apps.AppsScreen
 import com.vortex.cleaner.presentation.components.AnimatedFileOperationCard
 import com.vortex.cleaner.presentation.components.MandatoryUpdateDialog
@@ -244,11 +246,17 @@ fun VortexAppScaffold(
                 composable(VortexDestination.DASHBOARD.route) {
                     DashboardScreen(
                         onOpenAllFilesPermission = onOpenAllFilesPermission,
-                        onNavigateToExplorerCategory = { category ->
+                        onNavigateToExplorerCategory = { category, scanScope ->
+                            val scopeFilter = when (scanScope) {
+                                StorageScanScope.MIXED -> StorageScopeFilter.MIXED
+                                StorageScanScope.INTERNAL -> StorageScopeFilter.INTERNAL
+                                StorageScanScope.EXTERNAL_SD -> StorageScopeFilter.EXTERNAL_SD
+                            }
                             explorerPreset = ExplorerPresetRequest(
                                 token = System.nanoTime(),
                                 category = category,
-                                minSizeBytes = 0L
+                                minSizeBytes = 0L,
+                                storageScope = scopeFilter
                             )
                             navigateToTab(VortexDestination.EXPLORER)
                         },
@@ -256,7 +264,8 @@ fun VortexAppScaffold(
                             explorerPreset = ExplorerPresetRequest(
                                 token = System.nanoTime(),
                                 category = null,
-                                minSizeBytes = 10L * 1024L * 1024L
+                                minSizeBytes = 10L * 1024L * 1024L,
+                                storageScope = StorageScopeFilter.MIXED
                             )
                             navigateToTab(VortexDestination.EXPLORER)
                         },

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,13 +29,17 @@ import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Collections
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DownloadForOffline
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.SdStorage
+import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -66,6 +71,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vortex.cleaner.core.scanner.StorageScanScope
 import com.vortex.cleaner.core.storage.StorageVolumeInfo
 import com.vortex.cleaner.core.util.ByteFormatter
 import com.vortex.cleaner.core.util.DateFormatter
@@ -94,7 +100,7 @@ import com.vortex.cleaner.ui.theme.accentColor
 @Composable
 fun DashboardScreen(
     onOpenAllFilesPermission: () -> Unit,
-    onNavigateToExplorerCategory: (FileCategory) -> Unit,
+    onNavigateToExplorerCategory: (FileCategory, StorageScanScope) -> Unit,
     onNavigateToLargeFiles: () -> Unit,
     onNavigateToDuplicatesTab: (Int) -> Unit,
     onShowMessage: (String) -> Unit,
@@ -326,23 +332,103 @@ fun DashboardScreen(
             }
         }
 
-        // WizTree-style Category Breakdown
+        // WizTree-style Category Breakdown (default mengikuti pindai terakhir + opsional Campuran/Internal/SD)
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Distribusi Kategori (WizTree)",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = TextPrimary
-                )
-                Text(
-                    text = ByteFormatter.format(state.totalIndexedBytes),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = NeonCyan
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Distribusi Kategori (WizTree)",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = TextPrimary
+                        )
+                        val scopeSubtitle = if (state.categoryScopeMode == DashboardCategoryScopeMode.FOLLOW_LAST_SCAN) {
+                            "Mengikuti pindai terakhir • ${state.lastScanScope.label}"
+                        } else {
+                            "Tampilan manual • ${state.effectiveCategoryScope.label}"
+                        }
+                        Text(
+                            text = scopeSubtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = ByteFormatter.format(state.categorySectionTotalBytes),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = NeonCyan,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(DashboardCategoryScopeMode.entries) { mode ->
+                        val selected = state.categoryScopeMode == mode
+                        val accent = when (mode) {
+                            DashboardCategoryScopeMode.FOLLOW_LAST_SCAN -> NeonCyan
+                            DashboardCategoryScopeMode.MIXED -> ElectricViolet
+                            DashboardCategoryScopeMode.INTERNAL -> NeonCyan
+                            DashboardCategoryScopeMode.EXTERNAL_SD -> VortexWarning
+                        }
+                        val icon = when (mode) {
+                            DashboardCategoryScopeMode.FOLLOW_LAST_SCAN -> Icons.Rounded.History
+                            DashboardCategoryScopeMode.MIXED -> Icons.Rounded.Storage
+                            DashboardCategoryScopeMode.INTERNAL -> Icons.Rounded.Smartphone
+                            DashboardCategoryScopeMode.EXTERNAL_SD -> Icons.Rounded.SdStorage
+                        }
+                        val chipLabel = if (mode == DashboardCategoryScopeMode.FOLLOW_LAST_SCAN) {
+                            val lastShort = when (state.lastScanScope) {
+                                StorageScanScope.MIXED -> "Campuran"
+                                StorageScanScope.INTERNAL -> "Internal"
+                                StorageScanScope.EXTERNAL_SD -> "SD"
+                            }
+                            "Pindai Terakhir ($lastShort)"
+                        } else {
+                            mode.shortLabel
+                        }
+                        FilterChip(
+                            selected = selected,
+                            onClick = { viewModel.selectCategoryScopeMode(mode) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = chipLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = accent.copy(alpha = 0.2f),
+                                selectedLabelColor = accent,
+                                selectedLeadingIconColor = accent,
+                                containerColor = VortexSurface,
+                                labelColor = TextSecondary
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = selected,
+                                borderColor = VortexBorder,
+                                selectedBorderColor = accent
+                            ),
+                            modifier = Modifier.height(30.dp)
+                        )
+                    }
+                }
             }
         }
 
@@ -368,12 +454,20 @@ fun DashboardScreen(
                             modifier = Modifier.size(34.dp)
                         )
                         Text(
-                            text = "Belum Ada Indeks Penyimpanan",
+                            text = if (state.totalIndexedFiles > 0) {
+                                "Belum Ada Data di ${state.effectiveCategoryScope.label}"
+                            } else {
+                                "Belum Ada Indeks Penyimpanan"
+                            },
                             style = MaterialTheme.typography.titleMedium,
                             color = TextPrimary
                         )
                         Text(
-                            text = "Tekan \"Pindai Mendalam\" untuk memilih target memori & checklist langkah pemindaian.",
+                            text = if (state.totalIndexedFiles > 0) {
+                                "Pilih opsi tampilan lain di atas atau jalankan Pindai Mendalam pada target memori ini."
+                            } else {
+                                "Tekan \"Pindai Mendalam\" untuk memilih target memori & checklist langkah pemindaian."
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary
                         )
@@ -387,9 +481,9 @@ fun DashboardScreen(
             ) { summary ->
                 CategoryProportionalRow(
                     summary = summary,
-                    totalIndexedBytes = state.totalIndexedBytes,
+                    totalIndexedBytes = state.categorySectionTotalBytes,
                     maxCategoryBytes = maxCategoryBytes,
-                    onClick = { onNavigateToExplorerCategory(summary.category) }
+                    onClick = { onNavigateToExplorerCategory(summary.category, state.effectiveCategoryScope) }
                 )
             }
         }

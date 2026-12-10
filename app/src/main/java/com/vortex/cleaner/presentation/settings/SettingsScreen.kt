@@ -1,8 +1,15 @@
 package com.vortex.cleaner.presentation.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,18 +21,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderSpecial
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.Button
@@ -44,9 +56,12 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -62,12 +77,14 @@ import com.vortex.cleaner.BuildConfig
 import com.vortex.cleaner.core.util.ByteFormatter
 import com.vortex.cleaner.core.util.DateFormatter
 import com.vortex.cleaner.core.util.PathFormatter
+import com.vortex.cleaner.data.local.entity.FileCategory
 import com.vortex.cleaner.data.local.entity.FileEntity
 import com.vortex.cleaner.data.local.entity.ScanSummary
 import com.vortex.cleaner.data.local.entity.WhitelistedFolderEntity
 import com.vortex.cleaner.presentation.components.SmallPillTag
 import com.vortex.cleaner.presentation.components.StorageLocationBadge
 import com.vortex.cleaner.presentation.components.UsageAccessRestrictedGuideDialog
+import com.vortex.cleaner.presentation.components.icon
 import com.vortex.cleaner.ui.theme.AmoledBlack
 import com.vortex.cleaner.ui.theme.ElectricViolet
 import com.vortex.cleaner.ui.theme.NeonCyan
@@ -80,6 +97,7 @@ import com.vortex.cleaner.ui.theme.VortexSuccess
 import com.vortex.cleaner.ui.theme.VortexSurface
 import com.vortex.cleaner.ui.theme.VortexSurfaceVariant
 import com.vortex.cleaner.ui.theme.VortexWarning
+import com.vortex.cleaner.ui.theme.accentColor
 
 @Composable
 fun SettingsScreen(
@@ -94,6 +112,25 @@ fun SettingsScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val context = LocalContext.current
     var showRestrictedGuide by remember { mutableStateOf(false) }
+
+    // Semua kategori Whitelist tertutup secara default
+    var folderWhitelistExpanded by rememberSaveable { mutableStateOf(false) }
+    var expandedFileCategories by remember { mutableStateOf<Set<FileCategory>>(emptySet()) }
+
+    // Riwayat pemindaian terdahulu tertutup secara default (hanya 1 terbaru yang langsung tampil)
+    var olderHistoryExpanded by rememberSaveable { mutableStateOf(false) }
+
+    val whitelistedFilesByCategory = remember(state.whitelistedFiles) {
+        state.whitelistedFiles
+            .groupBy { it.category }
+            .entries
+            .sortedByDescending { entry -> entry.value.sumOf { it.fileSize } }
+    }
+    val totalWhitelistItems = state.whitelistedFolders.size + state.whitelistedFiles.size
+    val latestScan = state.scanHistory.firstOrNull()
+    val olderScans = remember(state.scanHistory) {
+        if (state.scanHistory.size > 1) state.scanHistory.drop(1) else emptyList()
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -255,7 +292,9 @@ fun SettingsScreen(
             }
         }
 
-        // Folder Whitelist Management Section (Recursive Subfolder Protection)
+        // =====================================================================
+        // WHITELIST BERKATEGORI (DEFAULT TERTUTUP AGAR RAPI)
+        // =====================================================================
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -267,21 +306,27 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Folder,
+                        imageVector = Icons.Rounded.Shield,
                         contentDescription = null,
                         tint = VortexSuccess,
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
-                        text = "Folder Whitelist (${state.whitelistedFolders.size})",
+                        text = "Whitelist Terkunci ($totalWhitelistItems)",
                         style = MaterialTheme.typography.titleLarge,
                         color = TextPrimary
+                    )
+                }
+                if (totalWhitelistItems > 0) {
+                    SmallPillTag(
+                        text = "${state.whitelistedFolders.size} folder • ${state.whitelistedFiles.size} file",
+                        color = VortexSuccess
                     )
                 }
             }
         }
 
-        if (state.whitelistedFolders.isEmpty()) {
+        if (totalWhitelistItems == 0) {
             item {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -290,7 +335,7 @@ fun SettingsScreen(
                     border = BorderStroke(1.dp, VortexBorder)
                 ) {
                     Text(
-                        text = "Belum ada folder yang dikunci ke Whitelist. Ketuk ikon gembok pada folder di tab Jelajah untuk melindungi folder beserta seluruh subfolder di dalamnya secara otomatis.",
+                        text = "Belum ada folder atau file yang dikunci ke Whitelist. Ketuk ikon gembok pada folder atau file di Jelajah/Duplikat untuk melindunginya secara otomatis.",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary,
                         modifier = Modifier.padding(14.dp)
@@ -298,21 +343,73 @@ fun SettingsScreen(
                 }
             }
         } else {
-            items(
-                items = state.whitelistedFolders,
-                key = { "wl_folder:${it.path}" }
-            ) { folder ->
-                WhitelistedFolderRow(
-                    folder = folder,
-                    onRemove = {
-                        viewModel.removeFolderFromWhitelist(folder.path)
-                        onShowMessage("Folder \"${folder.name}\" & subfoldernya dibuka dari Whitelist")
+            // Kategori 1: Folder Whitelist (Rekursif Subfolder) — Default Tertutup
+            if (state.whitelistedFolders.isNotEmpty()) {
+                item(key = "wl_cat_folders") {
+                    CollapsibleCategoryCard(
+                        icon = Icons.Rounded.Folder,
+                        accent = VortexSuccess,
+                        title = "Folder Whitelist",
+                        subtitle = "${state.whitelistedFolders.size} folder • Melindungi seluruh subfolder di dalamnya",
+                        countBadge = "${state.whitelistedFolders.size}",
+                        expanded = folderWhitelistExpanded,
+                        onToggle = { folderWhitelistExpanded = !folderWhitelistExpanded }
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            state.whitelistedFolders.forEach { folder ->
+                                WhitelistedFolderRow(
+                                    folder = folder,
+                                    onRemove = {
+                                        viewModel.removeFolderFromWhitelist(folder.path)
+                                        onShowMessage("Folder \"${folder.name}\" & subfoldernya dibuka dari Whitelist")
+                                    }
+                                )
+                            }
+                        }
                     }
-                )
+                }
+            }
+
+            // Kategori File Whitelist per FileCategory (Gambar, Video, Audio, Dokumen, APK, dll.) — Default Tertutup
+            whitelistedFilesByCategory.forEach { (category, categoryFiles) ->
+                item(key = "wl_cat_${category.name}") {
+                    val isExpanded = category in expandedFileCategories
+                    val totalBytes = remember(categoryFiles) { categoryFiles.sumOf { it.fileSize } }
+                    val accent = category.accentColor()
+                    CollapsibleCategoryCard(
+                        icon = category.icon(),
+                        accent = accent,
+                        title = "File ${category.displayName}",
+                        subtitle = "${categoryFiles.size} file dilindungi • ${ByteFormatter.format(totalBytes)}",
+                        countBadge = "${categoryFiles.size}",
+                        expanded = isExpanded,
+                        onToggle = {
+                            expandedFileCategories = if (isExpanded) {
+                                expandedFileCategories - category
+                            } else {
+                                expandedFileCategories + category
+                            }
+                        }
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            categoryFiles.forEach { file ->
+                                WhitelistedFileRow(
+                                    file = file,
+                                    onRemove = {
+                                        viewModel.removeFromWhitelist(file.path)
+                                        onShowMessage("${file.name} dihapus dari Whitelist")
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 
-        // File Whitelist Management Section
+        // =====================================================================
+        // RIWAYAT PEMINDAIAN (1 TERBARU LANGSUNG TAMPIL + RIWAYAT LAMA TERTUTUP, MAKS 20)
+        // =====================================================================
         item {
             Spacer(Modifier.height(4.dp))
             Row(
@@ -325,73 +422,25 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Lock,
+                        imageVector = Icons.Rounded.History,
                         contentDescription = null,
-                        tint = VortexSuccess,
+                        tint = ElectricViolet,
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
-                        text = "File Whitelist (${state.whitelistedFiles.size})",
+                        text = "Riwayat Pemindaian",
                         style = MaterialTheme.typography.titleLarge,
                         color = TextPrimary
                     )
                 }
-            }
-        }
-
-        if (state.whitelistedFiles.isEmpty()) {
-            item {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    color = VortexSurface,
-                    border = BorderStroke(1.dp, VortexBorder)
-                ) {
-                    Text(
-                        text = "Belum ada file yang dikunci ke Whitelist. Ketuk ikon gembok pada file di Penjelajah atau Duplikat untuk melindunginya dari penghapusan otomatis.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary,
-                        modifier = Modifier.padding(14.dp)
-                    )
-                }
-            }
-        } else {
-            items(
-                items = state.whitelistedFiles,
-                key = { it.path }
-            ) { file ->
-                WhitelistedFileRow(
-                    file = file,
-                    onRemove = {
-                        viewModel.removeFromWhitelist(file.path)
-                        onShowMessage("${file.name} dihapus dari Whitelist")
-                    }
+                SmallPillTag(
+                    text = "${state.scanHistory.size}/20 tersimpan",
+                    color = ElectricViolet
                 )
             }
         }
 
-        // Scan History Section
-        item {
-            Spacer(Modifier.height(4.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.History,
-                    contentDescription = null,
-                    tint = ElectricViolet,
-                    modifier = Modifier.size(20.dp)
-                )
-                Text(
-                    text = "Riwayat Pemindaian (${state.scanHistory.size})",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = TextPrimary
-                )
-            }
-        }
-
-        if (state.scanHistory.isEmpty()) {
+        if (latestScan == null) {
             item {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -408,17 +457,55 @@ fun SettingsScreen(
                 }
             }
         } else {
-            items(
-                items = state.scanHistory,
-                key = { it.scanId }
-            ) { summary ->
-                ScanHistoryCard(summary = summary)
+            // 1 Riwayat Paling Terupdate langsung terlihat
+            item(key = "latest_scan_${latestScan.scanId}") {
+                ScanHistoryCard(
+                    summary = latestScan,
+                    isLatest = true
+                )
+            }
+
+            // Riwayat terdahulu masuk ke kategori collapsible (default tertutup)
+            if (olderScans.isNotEmpty()) {
+                item(key = "older_scans_accordion") {
+                    CollapsibleCategoryCard(
+                        icon = Icons.Rounded.History,
+                        accent = ElectricViolet,
+                        title = "Riwayat Pindai Sebelumnya",
+                        subtitle = "${olderScans.size} pemindaian terdahulu (maks. 20 riwayat tersimpan)",
+                        countBadge = "${olderScans.size}",
+                        expanded = olderHistoryExpanded,
+                        onToggle = { olderHistoryExpanded = !olderHistoryExpanded }
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            olderScans.forEach { summary ->
+                                ScanHistoryCard(
+                                    summary = summary,
+                                    isLatest = false
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 
-        // Tentang Aplikasi, Cek Pembaruan GitHub & Hak Cipta DvnPpy
+        // =====================================================================
+        // PERKENALAN DEVELOPER (DVNPPY) — TEPAT DI ATAS FUNGSI UPDATE APLIKASI
+        // =====================================================================
         item {
             Spacer(Modifier.height(6.dp))
+            DeveloperIntroCard(
+                onOpenGitHubProfile = {
+                    viewModel.openGitHubRepo(context)
+                }
+            )
+        }
+
+        // =====================================================================
+        // PEMBARUAN APLIKASI GITHUB & HAK CIPTA DVNPPY
+        // =====================================================================
+        item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
@@ -447,7 +534,7 @@ fun SettingsScreen(
                                 modifier = Modifier.size(20.dp)
                             )
                             Text(
-                                text = "VortexCleaner",
+                                text = "Pembaruan Aplikasi",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = TextPrimary,
                                 fontWeight = FontWeight.Bold
@@ -507,6 +594,212 @@ fun SettingsScreen(
         }
 
         item { Spacer(Modifier.height(16.dp)) }
+    }
+}
+
+@Composable
+private fun CollapsibleCategoryCard(
+    icon: ImageVector,
+    accent: Color,
+    title: String,
+    subtitle: String,
+    countBadge: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = VortexSurface,
+        border = BorderStroke(
+            1.dp,
+            if (expanded) accent.copy(alpha = 0.5f) else VortexBorder
+        )
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onToggle)
+                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(accent.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                SmallPillTag(text = countBadge, color = accent)
+
+                Icon(
+                    imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = if (expanded) "Tutup Kategori" else "Buka Kategori",
+                    tint = if (expanded) accent else TextSecondary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            AnimatedVisibility(
+                visible = expanded,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 10.dp, end = 10.dp, bottom = 10.dp)
+                ) {
+                    content()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeveloperIntroCard(
+    onOpenGitHubProfile: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = VortexSurface),
+        border = BorderStroke(1.dp, ElectricViolet.copy(alpha = 0.5f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(NeonCyan, ElectricViolet)
+                            )
+                        )
+                        .padding(2.dp)
+                        .clip(CircleShape)
+                        .background(VortexSurfaceVariant),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "DP",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = NeonCyan,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "DvnPpy",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = TextPrimary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        SmallPillTag(text = "Developer", color = ElectricViolet)
+                    }
+                    Text(
+                        text = "Pembuat & Pengembang VortexCleaner",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = NeonCyan
+                    )
+                }
+
+                Icon(
+                    imageVector = Icons.Rounded.Person,
+                    contentDescription = null,
+                    tint = ElectricViolet,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            Text(
+                text = "Halo! Saya DvnPpy, pengembang di balik VortexCleaner. Aplikasi ini dirancang untuk membantu pengguna Android mengelola, menjelajahi, dan membersihkan penyimpanan secara cepat, transparan, dan 100% lokal di perangkat tanpa iklan maupun pelacakan.",
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Code,
+                        contentDescription = null,
+                        tint = NeonCyan,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "github.com/DvnPpy",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextPrimary
+                    )
+                }
+
+                TextButton(onClick = onOpenGitHubProfile) {
+                    Text(
+                        text = "Kunjungi GitHub",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = NeonCyan,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -576,14 +869,14 @@ private fun WhitelistedFolderRow(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        color = VortexSurface,
-        border = BorderStroke(1.dp, VortexSuccess.copy(alpha = 0.55f))
+        shape = RoundedCornerShape(12.dp),
+        color = VortexSurfaceVariant,
+        border = BorderStroke(1.dp, VortexSuccess.copy(alpha = 0.45f))
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -599,29 +892,24 @@ private fun WhitelistedFolderRow(
                         imageVector = Icons.Rounded.Folder,
                         contentDescription = null,
                         tint = VortexSuccess,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                     Text(
                         text = folder.name,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = TextPrimary,
-                        maxLines = 1,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
                     StorageLocationBadge(location = folder.storageLocation)
                 }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    SmallPillTag(text = "Termasuk semua subfolder", color = VortexSuccess)
-                }
                 Text(
                     text = PathFormatter.compactPath(folder.path),
                     style = MaterialTheme.typography.bodySmall,
                     color = TextMuted,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -643,30 +931,45 @@ private fun WhitelistedFileRow(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        color = VortexSurface,
-        border = BorderStroke(1.dp, VortexSuccess.copy(alpha = 0.4f))
+        shape = RoundedCornerShape(12.dp),
+        color = VortexSurfaceVariant,
+        border = BorderStroke(1.dp, VortexSuccess.copy(alpha = 0.35f))
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = file.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Lock,
+                        contentDescription = null,
+                        tint = VortexSuccess,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = file.name,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 Text(
                     text = "${PathFormatter.compactPath(file.parentPath)} • ${ByteFormatter.format(file.fileSize)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextMuted,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -682,17 +985,25 @@ private fun WhitelistedFileRow(
 }
 
 @Composable
-private fun ScanHistoryCard(summary: ScanSummary) {
+private fun ScanHistoryCard(
+    summary: ScanSummary,
+    isLatest: Boolean = false
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = VortexSurface),
-        border = BorderStroke(1.dp, VortexBorder)
+        colors = CardDefaults.cardColors(
+            containerColor = if (isLatest) VortexSurface else VortexSurfaceVariant
+        ),
+        border = BorderStroke(
+            1.dp,
+            if (isLatest) NeonCyan.copy(alpha = 0.45f) else VortexBorder
+        )
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(13.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
@@ -700,11 +1011,23 @@ private fun ScanHistoryCard(summary: ScanSummary) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = DateFormatter.formatDateTime(summary.scanTimestamp),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = TextPrimary
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    if (isLatest) {
+                        SmallPillTag(text = "Terbaru", color = NeonCyan)
+                    }
+                    Text(
+                        text = DateFormatter.formatDateTime(summary.scanTimestamp),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
                 SmallPillTag(
                     text = summary.privilegeMode.name,
                     color = when (summary.privilegeMode.name) {

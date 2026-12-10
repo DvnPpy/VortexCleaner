@@ -517,6 +517,8 @@ class FileMoveEngine @Inject constructor(
             runCatching { rootDir.listFiles() != null }.getOrDefault(false)
 
         if (canWalkDirectly) {
+            val visitedCanonical = HashSet<String>(32)
+            runCatching { rootDir.canonicalPath }.getOrNull()?.let { visitedCanonical.add(it) }
             val stack = ArrayDeque<File>()
             stack.addLast(rootDir)
             while (stack.isNotEmpty()) {
@@ -529,7 +531,10 @@ class FileMoveEngine @Inject constructor(
                     val childPath = WhitelistPathMatcher.normalize(child.absolutePath)
                     if (child.isDirectory) {
                         if (!WhitelistPathMatcher.isPathProtectedByFolder(childPath, whitelistedFolders)) {
-                            stack.addLast(child)
+                            val canonical = runCatching { child.canonicalPath }.getOrNull()
+                            if (canonical == null || visitedCanonical.add(canonical)) {
+                                stack.addLast(child)
+                            }
                         }
                     } else if (child.isFile) {
                         if (childPath !in whitelistedFiles &&
@@ -592,6 +597,8 @@ class FileMoveEngine @Inject constructor(
             runCatching { rootDir.listFiles() != null }.getOrDefault(false)
 
         if (canWalk) {
+            val visitedCanonical = HashSet<String>(32)
+            runCatching { rootDir.canonicalPath }.getOrNull()?.let { visitedCanonical.add(it) }
             val allDirs = ArrayList<File>()
             val stack = ArrayDeque<File>()
             stack.addLast(rootDir)
@@ -601,7 +608,12 @@ class FileMoveEngine @Inject constructor(
                 if (WhitelistPathMatcher.isPathProtectedByFolder(dp, whitelistedFolders)) continue
                 allDirs.add(d)
                 runCatching { d.listFiles() }.getOrNull()?.forEach { child ->
-                    if (child.isDirectory) stack.addLast(child)
+                    if (child.isDirectory) {
+                        val canonical = runCatching { child.canonicalPath }.getOrNull()
+                        if (canonical == null || visitedCanonical.add(canonical)) {
+                            stack.addLast(child)
+                        }
+                    }
                 }
             }
             for (d in allDirs.asReversed()) {
@@ -624,7 +636,7 @@ class FileMoveEngine @Inject constructor(
                 "find $esc -depth -type d -exec rmdir {} + 2>/dev/null || rmdir $esc 2>/dev/null",
                 activePrivilege
             )
-            return !elevatedShellExecutor.fileExistsElevated(normFolder)
+            return !elevatedShellExecutor.directoryExistsElevated(normFolder)
         }
 
         return !rootDir.exists() || hasProtected
@@ -781,7 +793,7 @@ class FileMoveEngine @Inject constructor(
         val baseName = fileName.substringBeforeLast('.', fileName)
         val ext = fileName.substringAfterLast('.', "")
         var counter = 1
-        while (candidate.exists()) {
+        while (candidate.exists() && counter < 10_000) {
             val renamed = if (ext.isNotEmpty()) "$baseName ($counter).$ext" else "$baseName ($counter)"
             candidate = File(destDir, renamed)
             counter++

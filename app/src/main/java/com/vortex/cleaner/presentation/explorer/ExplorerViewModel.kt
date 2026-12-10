@@ -44,6 +44,13 @@ enum class ExplorerViewMode(val label: String) {
     INDEX_TIMELINE("Indeks & Bulan")
 }
 
+enum class ExplorerSizeThreshold(val label: String, val minBytes: Long) {
+    OVER_10_MB(">10 MB", 10L * 1024L * 1024L),
+    OVER_50_MB(">50 MB", 50L * 1024L * 1024L),
+    OVER_100_MB(">100 MB", 100L * 1024L * 1024L),
+    OVER_1_GB(">1 GB", 1024L * 1024L * 1024L)
+}
+
 data class BreadcrumbSegment(
     val label: String,
     val path: String
@@ -420,11 +427,16 @@ class ExplorerViewModel @Inject constructor(
         }
     }
 
-    fun applyPresetFilter(category: FileCategory?, minSizeBytes: Long = 0L) {
+    fun applyPresetFilter(
+        category: FileCategory?,
+        minSizeBytes: Long = 0L,
+        storageScope: StorageScopeFilter? = null
+    ) {
         _viewMode.value = ExplorerViewMode.INDEX_TIMELINE
         _filter.update {
             it.copy(
                 category = category,
+                storageScope = storageScope ?: it.storageScope,
                 year = null,
                 month = null,
                 minSizeBytes = minSizeBytes,
@@ -467,10 +479,10 @@ class ExplorerViewModel @Inject constructor(
         }
     }
 
-    fun toggleLargeFileFilter() {
-        val tenMb = 10L * 1024L * 1024L
+    fun selectMinSizeThreshold(minBytes: Long) {
         _filter.update {
-            it.copy(minSizeBytes = if (it.minSizeBytes >= tenMb) 0L else tenMb)
+            val nextMin = if (it.minSizeBytes == minBytes) 0L else minBytes
+            it.copy(minSizeBytes = nextMin)
         }
     }
 

@@ -120,7 +120,8 @@ import java.util.Locale
 data class ExplorerPresetRequest(
     val token: Long,
     val category: FileCategory?,
-    val minSizeBytes: Long
+    val minSizeBytes: Long,
+    val storageScope: StorageScopeFilter = StorageScopeFilter.MIXED
 )
 
 @Composable
@@ -149,7 +150,11 @@ fun ExplorerScreen(
 
     LaunchedEffect(presetRequest?.token) {
         if (presetRequest != null) {
-            viewModel.applyPresetFilter(presetRequest.category, presetRequest.minSizeBytes)
+            viewModel.applyPresetFilter(
+                category = presetRequest.category,
+                minSizeBytes = presetRequest.minSizeBytes,
+                storageScope = presetRequest.storageScope
+            )
         }
     }
 
@@ -223,6 +228,15 @@ fun ExplorerScreen(
                                 text = if (state.viewMode == ExplorerViewMode.FOLDER_WIZTREE) "Folder" else "Indeks",
                                 color = NeonCyan
                             )
+                            val activeSizePill = ExplorerSizeThreshold.entries.firstOrNull {
+                                it.minBytes == state.filter.minSizeBytes
+                            }
+                            if (state.viewMode == ExplorerViewMode.INDEX_TIMELINE && activeSizePill != null) {
+                                SmallPillTag(
+                                    text = activeSizePill.label,
+                                    color = VortexError
+                                )
+                            }
                             if (state.filter.searchQuery.isNotBlank()) {
                                 SmallPillTag(
                                     text = "\"${state.filter.searchQuery}\"",
@@ -469,7 +483,7 @@ fun ExplorerScreen(
                     state = state,
                     isOptionsMinimized = isOptionsMinimized,
                     onSelectStorageScope = viewModel::selectStorageScope,
-                    onToggleLargeFilter = viewModel::toggleLargeFileFilter,
+                    onSelectMinSizeBytes = viewModel::selectMinSizeThreshold,
                     onSelectCategory = viewModel::selectCategory,
                     onSelectYearMonth = viewModel::selectYearMonth,
                     onToggleSelectAllVisible = viewModel::toggleSelectAllVisible,
@@ -1200,7 +1214,7 @@ private fun IndexedTimelineExplorerContent(
     state: ExplorerUiState,
     isOptionsMinimized: Boolean,
     onSelectStorageScope: (StorageScopeFilter) -> Unit,
-    onToggleLargeFilter: () -> Unit,
+    onSelectMinSizeBytes: (Long) -> Unit,
     onSelectCategory: (FileCategory?) -> Unit,
     onSelectYearMonth: (Int?, Int?) -> Unit,
     onToggleSelectAllVisible: () -> Unit,
@@ -1275,33 +1289,51 @@ private fun IndexedTimelineExplorerContent(
                     }
                 }
 
-                // Category Chips + >10MB toggle chip
+                // Filter Ukuran Minimum (>10 MB, >50 MB, >100 MB, >1 GB)
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    item {
-                        val isLargeActive = state.filter.minSizeBytes >= 10L * 1024L * 1024L
+                    items(ExplorerSizeThreshold.entries) { threshold ->
+                        val selected = state.filter.minSizeBytes == threshold.minBytes
+                        val chipAccent = when (threshold) {
+                            ExplorerSizeThreshold.OVER_10_MB -> VortexWarning
+                            ExplorerSizeThreshold.OVER_50_MB -> VortexWarning
+                            ExplorerSizeThreshold.OVER_100_MB -> VortexError
+                            ExplorerSizeThreshold.OVER_1_GB -> VortexError
+                        }
                         FilterChip(
-                            selected = isLargeActive,
-                            onClick = onToggleLargeFilter,
-                            label = { Text(">10 MB", style = MaterialTheme.typography.labelSmall) },
+                            selected = selected,
+                            onClick = { onSelectMinSizeBytes(threshold.minBytes) },
+                            label = {
+                                Text(
+                                    text = threshold.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                )
+                            },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = VortexError.copy(alpha = 0.2f),
-                                selectedLabelColor = VortexError,
+                                selectedContainerColor = chipAccent.copy(alpha = 0.22f),
+                                selectedLabelColor = chipAccent,
                                 containerColor = VortexSurface,
                                 labelColor = TextSecondary
                             ),
                             border = FilterChipDefaults.filterChipBorder(
                                 enabled = true,
-                                selected = isLargeActive,
+                                selected = selected,
                                 borderColor = VortexBorder,
-                                selectedBorderColor = VortexError
+                                selectedBorderColor = chipAccent
                             ),
                             modifier = Modifier.height(30.dp)
                         )
                     }
+                }
 
+                // Category Chips
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     item {
                         val allSelected = state.filter.category == null
                         FilterChip(

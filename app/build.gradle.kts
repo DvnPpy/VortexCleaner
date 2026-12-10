@@ -15,8 +15,8 @@ android {
         applicationId = "com.vortex.cleaner"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "2.3.0-STABLE"
+        versionCode = 6
+        versionName = "2.4.0-STABLE"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

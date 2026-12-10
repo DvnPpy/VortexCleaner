@@ -168,12 +168,14 @@ class FileScannerEngine @Inject constructor(
         }
 
         val walkSemaphore = Semaphore(WALK_CONCURRENCY)
+        val visitedCanonicalDirs = ConcurrentHashMap.newKeySet<String>()
         val skipProtectedInStandardWalk = config.scanProtectedDirs && activeMode != PrivilegeMode.STANDARD
 
         for (volume in targetVolumes) {
             ensureActive()
             val rootDir = File(volume.rootPath)
             if (!rootDir.exists() || !rootDir.isDirectory) continue
+            runCatching { rootDir.canonicalPath }.getOrNull()?.let { visitedCanonicalDirs.add(it) }
 
             val protectedDataPath = "${volume.rootPath}/Android/data"
             val protectedObbPath = "${volume.rootPath}/Android/obb"
@@ -198,6 +200,7 @@ class FileScannerEngine @Inject constructor(
                                 } else {
                                     emptySet()
                                 },
+                                visitedCanonicalDirs = visitedCanonicalDirs,
                                 whitelistedPaths = whitelistedPaths,
                                 whitelistedFolderPaths = whitelistedFolderPaths,
                                 indexedMap = indexedMap,
@@ -289,6 +292,7 @@ class FileScannerEngine @Inject constructor(
         startDir: File,
         location: StorageLocation,
         skipPaths: Set<String>,
+        visitedCanonicalDirs: MutableSet<String>,
         whitelistedPaths: Set<String>,
         whitelistedFolderPaths: List<String>,
         indexedMap: ConcurrentHashMap<String, FileEntity>,
@@ -296,6 +300,9 @@ class FileScannerEngine @Inject constructor(
         byteCounter: AtomicLong,
         onDirectoryVisited: (String) -> Unit
     ) = coroutineScope {
+        val startCanonical = runCatching { startDir.canonicalPath }.getOrNull()
+        if (startCanonical != null && !visitedCanonicalDirs.add(startCanonical)) return@coroutineScope
+
         val stack = ArrayDeque<File>()
         stack.addLast(startDir)
 
@@ -313,7 +320,10 @@ class FileScannerEngine @Inject constructor(
                 if (child.isDirectory) {
                     val childPath = child.absolutePath
                     if (childPath !in skipPaths && !isSymlinkLoop(child)) {
-                        stack.addLast(child)
+                        val childCanonical = runCatching { child.canonicalPath }.getOrNull()
+                        if (childCanonical == null || visitedCanonicalDirs.add(childCanonical)) {
+                            stack.addLast(child)
+                        }
                     }
                 } else if (child.isFile) {
                     addStandardFile(child, location, whitelistedPaths, whitelistedFolderPaths, indexedMap, fileCounter, byteCounter)
@@ -376,7 +386,7 @@ class FileScannerEngine @Inject constructor(
                 async(ioDispatcher) {
                     metadataSemaphore.withPermit {
                         ensureActive()
-                        if (fileEntity.path in concurrentlyDeletedPaths) return@withPermit null
+                        if (isConcurrentlyDeleted(fileEntity.path)) return@withPermit null
                         val meta = extractSingleMediaMetadata(fileEntity)
                         val done = processed.incrementAndGet()
                         val now = System.currentTimeMillis()
@@ -399,10 +409,19 @@ class FileScannerEngine @Inject constructor(
                         meta
                     }
                 }
-            }.awaitAll().filterNotNull()
+            }.awaitAll().filterNotNull().filterNot { isConcurrentlyDeleted(it.filePath) }
 
             if (extractedBatch.isNotEmpty()) {
-                fileDao.insertMediaMetadataList(extractedBatch)
+                // Lindungi dari SQLiteConstraintException (FK) bila pengguna menghapus file tepat saat metadata sedang disimpan
+                runCatching {
+                    fileDao.insertMediaMetadataList(extractedBatch)
+                }.onFailure {
+                    for (meta in extractedBatch) {
+                        if (!isConcurrentlyDeleted(meta.filePath)) {
+                            runCatching { fileDao.insertSingleMediaMetadata(meta) }
+                        }
+                    }
+                }
             }
         }
     }

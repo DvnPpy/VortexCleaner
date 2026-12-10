@@ -223,11 +223,17 @@ class DirectoryBrowserEngine @Inject constructor(
             var subfolderCount = 0
             var visited = 0
 
+            val visitedCanonicalDirs = HashSet<String>(64)
+            runCatching { rootDir.canonicalPath }.getOrNull()?.let { visitedCanonicalDirs.add(it) }
+
             val stack = ArrayDeque<File>(64)
             for (child in initialChildren) {
                 if (child.isDirectory) {
-                    subfolderCount++
-                    stack.addLast(child)
+                    val canonical = runCatching { child.canonicalPath }.getOrNull()
+                    if (canonical == null || visitedCanonicalDirs.add(canonical)) {
+                        subfolderCount++
+                        stack.addLast(child)
+                    }
                 } else if (child.isFile) {
                     fileCount++
                     totalBytes += runCatching { child.length() }.getOrDefault(0L)
@@ -243,8 +249,11 @@ class DirectoryBrowserEngine @Inject constructor(
                 val children = runCatching { current.listFiles() }.getOrNull() ?: continue
                 for (child in children) {
                     if (child.isDirectory) {
-                        subfolderCount++
-                        stack.addLast(child)
+                        val canonical = runCatching { child.canonicalPath }.getOrNull()
+                        if (canonical == null || visitedCanonicalDirs.add(canonical)) {
+                            subfolderCount++
+                            stack.addLast(child)
+                        }
                     } else if (child.isFile) {
                         fileCount++
                         totalBytes += runCatching { child.length() }.getOrDefault(0L)
