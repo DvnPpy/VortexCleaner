@@ -6,6 +6,23 @@
 
 ---
 
+## Download APK Siap Pasang (1 Klik — Tanpa Ribet)
+
+[![Download APK v2.3.0-STABLE](https://img.shields.io/badge/DOWNLOAD%20APK-VortexCleaner--v2.3.0--STABLE.apk%20(2.24%20MB)-00E5FF?style=for-the-badge&logo=android&logoColor=black)](https://github.com/DvnPpy/VortexCleaner/raw/main/releases/VortexCleaner-v2.3.0-STABLE.apk)
+
+| File APK | Versi | Ukuran | Link Download Langsung |
+| :--- | :---: | :---: | :--- |
+| **`VortexCleaner-v2.3.0-STABLE.apk`** | `v2.3.0-STABLE` | ~2.24 MB | [**Unduh Langsung (1 Klik)**](https://github.com/DvnPpy/VortexCleaner/raw/main/releases/VortexCleaner-v2.3.0-STABLE.apk) |
+| Halaman Rilis & Arsip Versi | Terbaru | — | [**Buka GitHub Releases**](https://github.com/DvnPpy/VortexCleaner/releases) |
+
+### Cara Download & Pasang di HP Android
+1. **Ketuk tombol biru `DOWNLOAD APK`** atau klik [**Unduh Langsung (1 Klik)**](https://github.com/DvnPpy/VortexCleaner/raw/main/releases/VortexCleaner-v2.3.0-STABLE.apk) di atas — file `VortexCleaner-v2.3.0-STABLE.apk` akan langsung terunduh ke HP Anda tanpa perlu login GitHub.
+2. Buka file `VortexCleaner-v2.3.0-STABLE.apk` dari folder **Download / Unduhan** di HP Anda.
+3. Jika muncul peringatan izin instalasi dari browser/file manager, pilih **Izinkan dari sumber ini**, lalu ketuk **Instal / Pasang**.
+4. *(Opsional)* Untuk fitur pembersihan penuh `/Android/data` (seperti Telegram/WhatsApp) dan bypass Setelan Terbatas Samsung, aktifkan **Shizuku** atau **Root**.
+
+---
+
 ## Fitur Utama (v2.3.0-STABLE)
 
 - **Penjelajah Penyimpanan ala WizTree & Indeks Bulanan**
@@ -27,7 +44,7 @@
 
 ---
 
-## Cara Membangun APK
+## Cara Membangun APK Sendiri (Developer)
 
 ```bash
 ./gradlew assembleRelease
@@ -36,15 +53,16 @@
 Hasil APK otomatis dinamai sesuai nama aplikasi dan nomor versi:
 - `app/build/outputs/apk/release/VortexCleaner-v2.3.0-STABLE.apk`
 
-## Cara Merilis Update ke Pengguna (GitHub Releases)
+## Cara Merilis Update Wajib ke Pengguna (GitHub Releases)
 
 1. Naikkan `versionCode` dan `versionName` di `app/build.gradle.kts` (misalnya `2.4.0-STABLE`).
 2. Jalankan `./gradlew assembleRelease` untuk menghasilkan `VortexCleaner-v2.4.0-STABLE.apk`.
-3. Buka GitHub → **Releases** → **Draft a new release**:
+3. Salin APK baru ke folder `releases/` dan perbarui link download di `README.md`, lalu `git push`.
+4. Buka GitHub → **Releases** → **Draft a new release**:
    - **Tag version:** `v2.4.0`
    - **Upload asset:** lampirkan file `VortexCleaner-v2.4.0-STABLE.apk`
    - Klik **Publish release**.
-4. Semua pengguna yang menjalankan versi lama akan otomatis menerima notifikasi dan dialog wajib update saat membuka aplikasi.
+5. Semua pengguna yang memakai versi lama akan otomatis menerima notifikasi dan dialog wajib update saat membuka aplikasi.
 
 ---
 

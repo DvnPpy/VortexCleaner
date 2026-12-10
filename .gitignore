@@ -11,6 +11,7 @@ app/build/
 .externalNativeBuild/
 .cxx/
 *.apk
+!releases/*.apk
 *.aab
 *.keystore
 *.jks
