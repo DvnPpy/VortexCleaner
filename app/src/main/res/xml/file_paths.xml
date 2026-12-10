@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <external-path
+        name="internal_storage"
+        path="." />
+    <external-cache-path
+        name="vortex_external_cache"
+        path="." />
+    <cache-path
+        name="vortex_internal_cache"
+        path="." />
+    <root-path
+        name="all_storage_volumes"
+        path="." />
+</paths>

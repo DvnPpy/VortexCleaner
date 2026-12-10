@@ -1,0 +1,456 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "dfd6a66f663e80b25501a778bb494020",
+    "entities": [
+      {
+        "tableName": "indexed_files",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`path` TEXT NOT NULL, `parent_path` TEXT NOT NULL, `name` TEXT NOT NULL, `extension` TEXT NOT NULL, `file_size` INTEGER NOT NULL, `last_modified` INTEGER NOT NULL, `category` TEXT NOT NULL, `year` INTEGER NOT NULL, `month` INTEGER NOT NULL, `year_month` TEXT NOT NULL, `partial_hash` TEXT, `full_hash` TEXT, `phash` INTEGER, `similar_group_id` TEXT, `is_auto_download_pattern` INTEGER NOT NULL, `is_whitelisted` INTEGER NOT NULL, `is_marked_for_deletion` INTEGER NOT NULL, `source_package` TEXT, PRIMARY KEY(`path`))",
+        "fields": [
+          {
+            "fieldPath": "path",
+            "columnName": "path",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "parentPath",
+            "columnName": "parent_path",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "extension",
+            "columnName": "extension",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fileSize",
+            "columnName": "file_size",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastModified",
+            "columnName": "last_modified",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "category",
+            "columnName": "category",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "year",
+            "columnName": "year",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "month",
+            "columnName": "month",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "yearMonth",
+            "columnName": "year_month",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "partialHash",
+            "columnName": "partial_hash",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "fullHash",
+            "columnName": "full_hash",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "phash",
+            "columnName": "phash",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "similarGroupId",
+            "columnName": "similar_group_id",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "isAutoDownloadPattern",
+            "columnName": "is_auto_download_pattern",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isWhitelisted",
+            "columnName": "is_whitelisted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isMarkedForDeletion",
+            "columnName": "is_marked_for_deletion",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourcePackage",
+            "columnName": "source_package",
+            "affinity": "TEXT",
+            "notNull": false
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "path"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_indexed_files_file_size",
+            "unique": false,
+            "columnNames": [
+              "file_size"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_indexed_files_file_size` ON `${TABLE_NAME}` (`file_size`)"
+          },
+          {
+            "name": "index_indexed_files_last_modified",
+            "unique": false,
+            "columnNames": [
+              "last_modified"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_indexed_files_last_modified` ON `${TABLE_NAME}` (`last_modified`)"
+          },
+          {
+            "name": "index_indexed_files_category",
+            "unique": false,
+            "columnNames": [
+              "category"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_indexed_files_category` ON `${TABLE_NAME}` (`category`)"
+          },
+          {
+            "name": "index_indexed_files_year_month",
+            "unique": false,
+            "columnNames": [
+              "year",
+              "month"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_indexed_files_year_month` ON `${TABLE_NAME}` (`year`, `month`)"
+          },
+          {
+            "name": "index_indexed_files_year_month",
+            "unique": false,
+            "columnNames": [
+              "year_month"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_indexed_files_year_month` ON `${TABLE_NAME}` (`year_month`)"
+          },
+          {
+            "name": "index_indexed_files_partial_hash",
+            "unique": false,
+            "columnNames": [
+              "partial_hash"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_indexed_files_partial_hash` ON `${TABLE_NAME}` (`partial_hash`)"
+          },
+          {
+            "name": "index_indexed_files_full_hash",
+            "unique": false,
+            "columnNames": [
+              "full_hash"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_indexed_files_full_hash` ON `${TABLE_NAME}` (`full_hash`)"
+          },
+          {
+            "name": "index_indexed_files_phash",
+            "unique": false,
+            "columnNames": [
+              "phash"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_indexed_files_phash` ON `${TABLE_NAME}` (`phash`)"
+          },
+          {
+            "name": "index_indexed_files_is_whitelisted",
+            "unique": false,
+            "columnNames": [
+              "is_whitelisted"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_indexed_files_is_whitelisted` ON `${TABLE_NAME}` (`is_whitelisted`)"
+          },
+          {
+            "name": "index_indexed_files_is_auto_download_pattern",
+            "unique": false,
+            "columnNames": [
+              "is_auto_download_pattern"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_indexed_files_is_auto_download_pattern` ON `${TABLE_NAME}` (`is_auto_download_pattern`)"
+          }
+        ],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "media_metadata",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`file_path` TEXT NOT NULL, `mime_type` TEXT NOT NULL, `width` INTEGER NOT NULL, `height` INTEGER NOT NULL, `duration_ms` INTEGER NOT NULL, `bitrate` INTEGER NOT NULL, `exif_orientation` INTEGER NOT NULL, `camera_model` TEXT, `bucket_display_name` TEXT, `is_camera_original` INTEGER NOT NULL, PRIMARY KEY(`file_path`), FOREIGN KEY(`file_path`) REFERENCES `indexed_files`(`path`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "filePath",
+            "columnName": "file_path",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mimeType",
+            "columnName": "mime_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "width",
+            "columnName": "width",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "height",
+            "columnName": "height",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "durationMs",
+            "columnName": "duration_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bitrate",
+            "columnName": "bitrate",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "exifOrientation",
+            "columnName": "exif_orientation",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cameraModel",
+            "columnName": "camera_model",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "bucketDisplayName",
+            "columnName": "bucket_display_name",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "isCameraOriginal",
+            "columnName": "is_camera_original",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "file_path"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_media_metadata_file_path",
+            "unique": true,
+            "columnNames": [
+              "file_path"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_media_metadata_file_path` ON `${TABLE_NAME}` (`file_path`)"
+          },
+          {
+            "name": "index_media_metadata_width_height",
+            "unique": false,
+            "columnNames": [
+              "width",
+              "height"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_media_metadata_width_height` ON `${TABLE_NAME}` (`width`, `height`)"
+          },
+          {
+            "name": "index_media_metadata_duration_ms",
+            "unique": false,
+            "columnNames": [
+              "duration_ms"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_media_metadata_duration_ms` ON `${TABLE_NAME}` (`duration_ms`)"
+          },
+          {
+            "name": "index_media_metadata_is_camera_original",
+            "unique": false,
+            "columnNames": [
+              "is_camera_original"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_media_metadata_is_camera_original` ON `${TABLE_NAME}` (`is_camera_original`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "indexed_files",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "file_path"
+            ],
+            "referencedColumns": [
+              "path"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "scan_summaries",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`scan_id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `scan_timestamp` INTEGER NOT NULL, `scan_duration_ms` INTEGER NOT NULL, `privilege_mode` TEXT NOT NULL, `total_files_scanned` INTEGER NOT NULL, `total_scanned_bytes` INTEGER NOT NULL, `exact_duplicate_files_count` INTEGER NOT NULL, `exact_duplicate_reclaimable_bytes` INTEGER NOT NULL, `similar_media_files_count` INTEGER NOT NULL, `similar_media_reclaimable_bytes` INTEGER NOT NULL, `cache_and_junk_bytes` INTEGER NOT NULL, `auto_download_duplicate_bytes` INTEGER NOT NULL, `category_size_breakdown` TEXT NOT NULL, `deleted_files_count` INTEGER NOT NULL, `freed_bytes` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "scanId",
+            "columnName": "scan_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "scanTimestamp",
+            "columnName": "scan_timestamp",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "scanDurationMs",
+            "columnName": "scan_duration_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "privilegeMode",
+            "columnName": "privilege_mode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "totalFilesScanned",
+            "columnName": "total_files_scanned",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "totalScannedBytes",
+            "columnName": "total_scanned_bytes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "exactDuplicateFilesCount",
+            "columnName": "exact_duplicate_files_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "exactDuplicateReclaimableBytes",
+            "columnName": "exact_duplicate_reclaimable_bytes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "similarMediaFilesCount",
+            "columnName": "similar_media_files_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "similarMediaReclaimableBytes",
+            "columnName": "similar_media_reclaimable_bytes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cacheAndJunkBytes",
+            "columnName": "cache_and_junk_bytes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "autoDownloadDuplicateBytes",
+            "columnName": "auto_download_duplicate_bytes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "categorySizeBreakdown",
+            "columnName": "category_size_breakdown",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deletedFilesCount",
+            "columnName": "deleted_files_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "freedBytes",
+            "columnName": "freed_bytes",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "scan_id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      }
+    ],
+    "views": [],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'dfd6a66f663e80b25501a778bb494020')"
+    ]
+  }
+}
